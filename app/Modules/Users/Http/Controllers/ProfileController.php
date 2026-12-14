@@ -29,7 +29,13 @@ class ProfileController extends Controller
             ],
         ]);
 
+        $emailChanged = $validated['email'] !== $user->email;
         $user->update($validated);
+
+        if ($emailChanged) {
+            $user->forceFill(['email_verified_at' => null])->save();
+            $user->sendEmailVerificationNotification();
+        }
 
         return back()->with('status', 'Profile updated successfully.');
     }

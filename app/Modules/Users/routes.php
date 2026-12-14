@@ -1,7 +1,8 @@
 <?php
 
-use App\Modules\Users\Http\Controllers\AuthController;
 use App\Modules\Users\Http\Controllers\AddressController;
+use App\Modules\Users\Http\Controllers\AdminUserController;
+use App\Modules\Users\Http\Controllers\AuthController;
 use App\Modules\Users\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +25,15 @@ Route::post('/logout', [AuthController::class, 'logout'])
 
 // Address Book routes
 Route::middleware('auth')->group(function () {
+    Route::get('/email/verify', [AuthController::class, 'showEmailVerificationNotice'])
+        ->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
+    Route::post('/email/verification-notification', [AuthController::class, 'resendEmailVerification'])
+        ->middleware('throttle:6,1')
+        ->name('verification.send');
+
     Route::get('/account', [ProfileController::class, 'edit'])->name('account.edit');
     Route::put('/account', [ProfileController::class, 'update'])->name('account.update');
     Route::put('/account/password', [ProfileController::class, 'updatePassword'])->name('account.password');
@@ -36,3 +46,11 @@ Route::middleware('auth')->group(function () {
     Route::delete('/account/addresses/{address}', [AddressController::class, 'destroy'])->name('addresses.destroy');
     Route::patch('/account/addresses/{address}/default', [AddressController::class, 'setDefault'])->name('addresses.default');
 });
+
+Route::middleware(['auth', 'admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::patch('/users/{user}/role', [AdminUserController::class, 'updateRole'])->name('users.update-role');
+    });

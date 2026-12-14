@@ -5,6 +5,7 @@ namespace App\Modules\Users\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -52,10 +53,54 @@ class AuthController extends Controller
 
         $user = User::create($data + ['role' => 'customer']);
 
+        $user->sendEmailVerificationNotification();
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('catalog.index')->with('success', 'Welcome, '.$user->name.'!');
+        return redirect()->route('verification.notice')
+            ->with('success', 'Welcome, '.$user->name.'. Please verify your email address.');
+    }
+
+    public function showEmailVerificationNotice(Request $request): RedirectResponse|View
+    {
+        if ($request->user()?->hasVerifiedEmail()) {
+            return redirect()->route('catalog.index');
+        }
+
+        return view('users::auth.verify-email');
+    }
+
+    public function verifyEmail(Request $request, int $id, string $hash): RedirectResponse
+    {
+        $user = User::findOrFail($id);
+
+        if (! hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
+            abort(403);
+        }
+
+        if (! $request->user() || $request->user()->isNot($user)) {
+            abort(403);
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->route('catalog.index')->with('success', 'Email already verified.');
+        }
+
+        $user->markEmailAsVerified();
+        event(new Verified($user));
+
+        return redirect()->route('catalog.index')->with('success', 'Email verified successfully.');
+    }
+
+    public function resendEmailVerification(Request $request): RedirectResponse
+    {
+        if ($request->user()->hasVerifiedEmail()) {
+            return redirect()->route('catalog.index');
+        }
+
+        $request->user()->sendEmailVerificationNotification();
+
+        return back()->with('status', 'A fresh verification link has been sent to your email address.');
     }
 
     public function logout(Request $request)

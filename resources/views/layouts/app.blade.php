@@ -22,6 +22,7 @@
                     <a href="{{ route('orders.index') }}" class="hover:underline">My Orders</a>
                     @if (auth()->user()->isAdmin())
                         <a href="{{ route('admin.dashboard') }}" class="hover:underline font-semibold">Admin</a>
+                        <a href="{{ route('admin.users.index') }}" class="hover:underline">Users</a>
                     @endif
                     <span class="text-gray-500">{{ auth()->user()->name }}</span>
                     <form method="POST" action="{{ route('logout') }}">

@@ -8,12 +8,14 @@ use App\Modules\Users\Models\Address;
 use App\Modules\Users\Services\UserService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class UsersAuthTest extends TestCase
@@ -29,7 +31,7 @@ class UsersAuthTest extends TestCase
             'email' => 'new.customer@test.test',
             'password' => 'password123',
             'password_confirmation' => 'password123',
-        ])->assertRedirect(route('catalog.index'));
+        ])->assertRedirect(route('verification.notice'));
 
         $this->assertAuthenticated();
 
@@ -386,6 +388,97 @@ class UsersAuthTest extends TestCase
             'password' => 'anotherpassword123',
             'password_confirmation' => 'anotherpassword123',
         ])->assertSessionHasErrors('email');
+    }
+
+    public function test_registration_sends_email_verification_notification(): void
+    {
+        Notification::fake();
+
+        $this->post(route('register'), [
+            'name' => 'Unverified Customer',
+            'email' => 'unverified@test.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])
+            ->assertRedirect(route('verification.notice'));
+
+        $user = User::where('email', 'unverified@test.test')->firstOrFail();
+        $this->assertFalse($user->hasVerifiedEmail());
+        Notification::assertSentTo($user, VerifyEmail::class);
+    }
+
+    public function test_verified_user_can_open_signed_verification_link(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $url = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1($user->getEmailForVerification())],
+        );
+
+        $this->actingAs($user)
+            ->get($url)
+            ->assertRedirect(route('catalog.index'))
+            ->assertSessionHas('success');
+
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_user_can_resend_verification_notification(): void
+    {
+        Notification::fake();
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)
+            ->post(route('verification.send'))
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        Notification::assertSentTo($user, VerifyEmail::class);
+    }
+
+    public function test_profile_email_change_requires_verification_again(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->put(route('account.update'), [
+                'name' => $user->name,
+                'email' => 'changed-email@test.test',
+            ])
+            ->assertRedirect();
+
+        $updated = $user->fresh();
+        $this->assertSame('changed-email@test.test', $updated->email);
+        $this->assertFalse($updated->hasVerifiedEmail());
+        Notification::assertSentTo($updated, VerifyEmail::class);
+    }
+
+    public function test_admin_can_list_users_and_change_roles(): void
+    {
+        $admin = User::where('email', 'admin@shop.test')->firstOrFail();
+        $customer = User::where('email', 'customer@shop.test')->firstOrFail();
+
+        $this->actingAs($customer)
+            ->get(route('admin.users.index'))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee($customer->email);
+
+        $this->patch(route('admin.users.update-role', $customer), ['role' => 'admin'])
+            ->assertRedirect();
+
+        $this->assertTrue($customer->fresh()->isAdmin());
+
+        $this->patch(route('admin.users.update-role', $admin), ['role' => 'customer'])
+            ->assertSessionHasErrors('role');
+
+        $this->assertTrue($admin->fresh()->isAdmin());
     }
 
     private function addressData(): array

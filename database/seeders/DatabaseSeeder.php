@@ -18,8 +18,8 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        User::create(['name' => 'Shop Admin', 'email' => 'admin@shop.test', 'password' => 'password', 'role' => 'admin']);
-        $customer = User::create(['name' => 'Juan Dela Cruz', 'email' => 'customer@shop.test', 'password' => 'password', 'role' => 'customer']);
+        User::create(['name' => 'Shop Admin', 'email' => 'admin@shop.test', 'password' => 'password', 'role' => 'admin', 'email_verified_at' => now()]);
+        $customer = User::create(['name' => 'Juan Dela Cruz', 'email' => 'customer@shop.test', 'password' => 'password', 'role' => 'customer', 'email_verified_at' => now()]);
 
         $catalog = [
             'Coffee' => [

@@ -30,8 +30,8 @@ Registration, login/logout, password reset, roles (customer/admin), profile, and
 - [x] 4. `UserService::getDefaultAddress()` (Orders team and Shipping team need this) + feature tests for authentication, profile, password reset, addresses and the service
 
 **Your work: Stretch items (bonus, after all Musts)**
-- [ ] Email verification
-- [ ] Admin user list with role change
+- [x] Email verification
+- [x] Admin user list with role change
 
 ## Interface provided — `App\Contracts\UserServiceInterface`
 | Method | Parameters | Returns | Status |
@@ -78,6 +78,11 @@ flowchart LR
 | GET/POST | `/login` | `AuthController@showLogin` / `login` | guest |
 | GET/POST | `/register` | `AuthController@showRegister` / `register` | guest |
 | POST | `/logout` | `AuthController@logout` | auth |
+| GET | `/email/verify` | `AuthController@showEmailVerificationNotice` | auth |
+| GET | `/email/verify/{id}/{hash}` | `AuthController@verifyEmail` | auth, signed |
+| POST | `/email/verification-notification` | `AuthController@resendEmailVerification` | auth |
+| GET | `/admin/users` | `AdminUserController@index` | auth, admin |
+| PATCH | `/admin/users/{user}/role` | `AdminUserController@updateRole` | auth, admin |
 | GET/POST | `/forgot-password` | `AuthController@showForgotPasswordForm` / `sendResetLink` | guest |
 | GET | `/reset-password/{token}` | `AuthController@showResetPasswordForm` | guest |
 | POST | `/reset-password` | `AuthController@resetPassword` | guest |
@@ -100,3 +105,4 @@ flowchart LR
 | 2026-12-13 | Merged Users Must Items: password reset, profile, address book, default-address service, and feature tests | #2 | Group 3 |
 | 2026-12-13 | Merged address-book route and view integration | #3 | Group 3 |
 | 2026-12-13 | Restored profile and password-reset route registrations; added address validation coverage |  | LAPARANCATHERINE23 |
+| 2026-12-14 | Added email verification and admin user role management stretch items |  | Group 3 |
